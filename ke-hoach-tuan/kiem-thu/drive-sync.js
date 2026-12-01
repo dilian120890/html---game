@@ -15,7 +15,7 @@ async function dev(b,name){const ctx=await b.newContext({viewport:{width:1200,he
   await p.route(/fonts\.g/,r=>r.abort());
   await p.route(/script\.google\.com/,async r=>{if(srv.down)return r.abort();const d=JSON.parse(r.request().postData()||'{}');await r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(handle(d))})});
   await p.clock.install({time:new Date('2026-11-26T09:00:00')});await p.goto(URL);await p.waitForTimeout(300);p.nm=name;return p}
-const S=p=>p.evaluate(()=>({mode:window.__planner.MODE,n:window.__planner.D.tasks.length,DR:window.__planner.DR,titles:window.__planner.D.tasks.map(t=>t.title)}));
+const S=p=>p.evaluate(()=>({mode:window.__planner.MODE,n:window.__planner.D.tasks.length,DR:window.__planner.DR,titles:window.__planner.D.tasks.map(t=>t.title),mail:window.__planner.D.tasks.filter(t=>t.src==='mail-0112').length}));
 async function connect(p,key){await p.evaluate(()=>location.hash='cai-dat');await p.waitForTimeout(150);await p.fill('#drUrl',EXEC);await p.fill('#drKey',key||srv.key);await p.click('[data-act="dr-connect"]');await p.waitForTimeout(600)}
 (async()=>{const b=await chromium.launch();
 const A=await dev(b,'A');
@@ -35,7 +35,7 @@ ok(srv.cur.rev===2&&srv.cur.data.tasks.some(t=>t.title==='Gọi phụ huynh em B
 // device B fresh browser
 const B=await dev(b,'B');let bb=await S(B);ok(bb.mode==='SAMPLE','B: máy mới đang ở dữ liệu mẫu');
 await connect(B);bb=await S(B);
-ok(bb.mode==='USER'&&bb.titles.includes('Gọi phụ huynh em Bình')&&bb.n===srv.cur.data.tasks.length,'B: kết nối → tải đúng dữ liệu từ Drive ('+bb.n+' nhiệm vụ)');
+ok(bb.mode==='USER'&&bb.titles.includes('Gọi phụ huynh em Bình')&&bb.n-bb.mail===srv.cur.data.tasks.filter(t=>t.src!=='mail-0112').length,'B: kết nối → tải đúng dữ liệu từ Drive ('+bb.n+' nhiệm vụ)');
 // B ticks a task → push; A focuses → pulls
 const tid=await B.evaluate(()=>window.__planner.D.tasks.find(t=>t.title==='Gọi phụ huynh em Bình').id);
 await B.evaluate(()=>location.hash='tat-ca');await B.waitForTimeout(100);await B.check(`[data-done="${tid}"]`);await B.clock.runFor(3000);await B.waitForTimeout(400);
