@@ -268,7 +268,7 @@ function drApply(j,why){
   if(MODE==='USER')snapshot('Trước khi tải dữ liệu từ Drive');
   const d=j.data;D={tasks:d.tasks||[],ws:d.ws||[],mt:d.mt||[],set:{...defSet(),...(d.set||{})},hist:d.hist&&Array.isArray(d.hist.events)?{weeks:{},...d.hist}:{events:[],weeks:{}}};
   MODE='USER';PROBLEMS=[];DR.rev=j.rev;DR.at=j.at;DR.dirty=0;DR.remote=null;DR.err='';drState='ok';drSave();
-  drSilent=true;persist();drSilent=false;autoWeek();if(nd16Fix(true)+proj16(true)+bgTitles())persist();render();toast(why||'Đã tải dữ liệu mới nhất từ Drive');
+  drSilent=true;persist();drSilent=false;autoWeek();if(nd16Fix(true)+proj16(true)+bgTitles()+mail1(true))persist();render();toast(why||'Đã tải dữ liệu mới nhất từ Drive');
 }
 async function drPull(manual,quiet){
   if(!drOn()||drBusy)return;if(!manual&&Date.now()-drLastPull<45000)return;drLastPull=Date.now();
@@ -1320,6 +1320,42 @@ function bgPlan(wk){
   logE({type:'import',src:'bg',reason:`Lập lịch ${wkTitle(wk)} từ báo giảng: ${a.length} buổi dạy, ${pk.length} giáo án`});
   wkView=wk;commit(`Đã thêm ${a.length} buổi dạy và ${pk.length} giáo án tuần ${n+1}`);
 }
+/* ================= Nhiệm vụ từ email (đọc ngày 01/12/2026) =================
+   [luồng, tên việc, phút, ưu tiên, hạn, ngày nên làm ('' = xếp sớm nhất), mail nguồn, ghi chú] */
+const MAIL1={src:'mail-0112',items:[
+  ['Hành chính','Nộp tự đánh giá KPI tháng 11/2026 (phiếu Giáo viên bộ môn)',20,'cao','2026-12-01','2026-12-01','HR: [KPI Tháng 11/2026] Nhắc nộp tự đánh giá','Đã quá hạn 28/11, nộp ngay qua Form trong mail. Nếu đã nộp thì tick hoàn thành.'],
+  ['Giảng dạy','Ra đề cuối HK1 Khoa học 4 (phần 1): ma trận, bản đặc tả',75,'cao','2026-12-03','','BGH: Công tác chuẩn bị thi cuối học kỳ 1','Hạn 17h00 Thứ Năm 03/12. Phạm vi đến hết tuần 18, không vượt chương trình. Thi Khoa học lớp 4 sáng 17/12.'],
+  ['Giảng dạy','Ra đề cuối HK1 Khoa học 4 (phần 2): 02 đề, đáp án, hướng dẫn chấm',75,'cao','2026-12-03','','BGH: Công tác chuẩn bị thi cuối học kỳ 1','Hạn 17h00 03/12. Ngữ liệu ngoài SGK ghi rõ nguồn.'],
+  ['Giảng dạy','Ra đề cuối HK1 Công nghệ 3, 4: ma trận, bản đặc tả, 02 đề, đáp án, hướng dẫn chấm',90,'cao','2026-12-03','','BGH: Công tác chuẩn bị thi cuối học kỳ 1','Hạn 17h00 03/12. Công nghệ kiểm tra trong tiết theo TKB, xong trước 24/12.'],
+  ['Giảng dạy','Ra đề cuối HK1 Công nghệ 6, 7, 8: ma trận, bản đặc tả, 02 đề, đáp án, hướng dẫn chấm',90,'cao','2026-12-03','','BGH: Công tác chuẩn bị thi cuối học kỳ 1','Hạn 17h00 03/12.'],
+  ['Giảng dạy','Rà soát KHDH: dạy xong phạm vi kiểm tra, xếp tiết ôn tập trước 14/12, ghi báo giảng đúng tên tiết ôn tập và kiểm tra',45,'cao','2026-12-04','','BGH: Công tác chuẩn bị thi cuối học kỳ 1','Áp dụng cho Khoa học 4 và Công nghệ 3, 4, 6, 7, 8.'],
+  ['Giảng dạy','Chấm, chữa minitest Khoa học 4 (Thứ Sáu 04/12), ghi lỗi sai phổ biến',30,'tb','2026-12-04','2026-12-04','BGH: Công tác chuẩn bị thi cuối học kỳ 1','Minitest 15 phút đầu buổi sáng, có chấm, không lấy điểm. Chấm, trả, chữa trong ngày.'],
+  ['Giảng dạy','Gửi danh sách học sinh cần phụ đạo (theo minitest Khoa học 4) cho Advisor và tổ trưởng',15,'tb','2026-12-04','2026-12-04','BGH: Công tác chuẩn bị thi cuối học kỳ 1','Gửi vào Thứ Sáu hằng tuần.'],
+  ['Giảng dạy','Chấm, chữa minitest Khoa học 4 (Thứ Sáu 11/12) và gửi danh sách phụ đạo',45,'tb','2026-12-11','2026-12-11','BGH: Công tác chuẩn bị thi cuối học kỳ 1','Minitest kéo dài đến 11/12.'],
+  ['Giảng dạy','Cập nhật giáo án/KHBD tuần 17 lên thư mục chung sau mỗi tiết dạy, kiểm tra KHDH đủ',30,'tb','2026-12-04','2026-12-04','Thầy Đức: Chỉ đạo công việc tuần 17',''],
+  ['Phát triển cá nhân','Khan Academy: vào lớp Grit Teacher và học xong bài mẫu về AI (Khanmigo)',60,'tb','2026-12-06','','Thầy Đức: Chỉ đạo công việc tuần 17','Link lớp: khanacademy.org/join/UK7SFTNB. Hạn trong 1 tuần.'],
+  ['Giảng dạy','Hoàn thiện tiêu chí nhận xét môn học: câu nhận xét năng lực theo ma trận và bản đặc tả',90,'cao','2026-12-04','','Thầy Đức: Chỉ đạo công việc tuần 16','Phải xong ngay khi thầy Hiếu ban hành file online.'],
+  ['Giảng dạy','Ready for Year 1: nộp giáo án STEAM lên link của Tổ trước buổi dạy',30,'cao','2026-12-02','','Tổ Tiểu học: Triển khai giảng dạy Ready for Year 1 – Starter','Tổ nhắc 23/11 là còn thiếu giáo án. Link nộp trong mail.'],
+  ['Giảng dạy','Ready for Year 1: đề xuất phiếu report môn STEAM gửi thầy Đức',45,'tb','2026-12-04','','Thầy Đức: Chỉ đạo công việc tuần 16',''],
+  ['Giảng dạy','Chỉnh sửa đề kiểm tra cuối HK1 theo góp ý BGH',60,'tb','2026-12-09','2026-12-09','BGH: Công tác chuẩn bị thi cuối học kỳ 1','BGH duyệt đề 08–09/12, in sao, niêm phong 10–11/12.'],
+  ['Giảng dạy','Kiểm tra cuối HK1 Công nghệ 3, 4, 6, 7, 8 trong tiết theo TKB',30,'cao','2026-12-23','2026-12-21','BGH: Công tác chuẩn bị thi cuối học kỳ 1','Hoàn thành trước 24/12.'],
+  ['Giảng dạy','Chấm, chữa, trả bài kiểm tra cuối HK1 Khoa học 4 và Công nghệ',180,'cao','2026-12-23','2026-12-18','BGH: Công tác chuẩn bị thi cuối học kỳ 1','18/12 kiểm tra bù cho học sinh vắng.'],
+  ['Giảng dạy','Nhập điểm, nhận xét cuối HK1 trên sổ điểm nội bộ',90,'cao','2026-12-25','2026-12-24','BGH: Công tác chuẩn bị thi cuối học kỳ 1','Trước 26/12.']]};
+function mail1(inline){
+  if(MODE!=='USER'||!D.hist||D.hist.mail1)return 0;
+  const now=new Date().toISOString(),b=board(D.tasks);let n=0;
+  MAIL1.items.forEach(([wsName,title,dur,pr,dl,pref,from,note])=>{
+    if(D.tasks.some(t=>t.title===title))return;
+    let ws=D.ws.find(w=>w.name.toLowerCase()===wsName.toLowerCase());if(!ws){ws={id:uid(),name:wsName,col:COLS[D.ws.length%COLS.length]};D.ws.push(ws)}
+    const t={id:uid(),title,wsId:ws.id,mtId:'',date:'',start:'',dur,deadline:dl,priority:pr,status:'todo',note:`Theo mail: ${from}${note?' · '+note:''}`,rolloverCount:0,originalDate:'',originalDeadline:dl,src:MAIL1.src,createdAt:now};
+    const td=today(),base=pref||(td>dl?dl:td),wk=monOf(base),dates=weekDates(wk).filter(d=>d<=(dl>=base?dl:addD(wk,6))),from0=td>wk?td:wk;
+    const s=findSlot(b,dur,dates,from0,from0===td?nowMin():0,pref||'');if(s){occupy(b,{...s,m:dur});t.date=t.originalDate=s.date;t.start=s.start}else{t.date=t.originalDate=pref||(dl<td?td:dl)}
+    D.tasks.push(t);n++});
+  D.hist.mail1=1;
+  if(n)logE({type:'import',src:MAIL1.src,reason:`Thêm ${n} việc từ email`});
+  if(!inline)persist();
+  return n;
+}
 /* Dự án cô đã làm trong tuần 16 (nguồn: repo html---game trên GitHub Pages), đưa vào kế hoạch làm việc đã xong để báo cáo có minh chứng.
    [ngày, giờ xong, luồng, tên, ghi chú/minh chứng, phút ước tính] */
 const PJ16={src:'du-an-t16',base:'https://dilian120890.github.io/html---game/',items:[
@@ -1487,7 +1523,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 setInterval(()=>drPull(false),5*60000);
 window.addEventListener('online',()=>{if(DR.dirty)drPush(false)});
 window.__planner={bgTitles,bgPlan,bgAll,applyND16,get D(){return D},get MODE(){return MODE},get DR(){return DR},drPull,buildPlan,applyPlan,rollTask,report,integrity,setNow(d){NOWD=d}};
-nd16Fix(false);proj16(false);if(bgTitles()&&MODE==='USER')persist();route();
+nd16Fix(false);proj16(false);if(bgTitles()&&MODE==='USER')persist();mail1(false);route();
 if(drOn())setTimeout(()=>drPull(true,true),300);
 }
 </script>
