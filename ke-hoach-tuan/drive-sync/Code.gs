@@ -15,10 +15,12 @@
 var FOLDER = 'AI Weekly Planner';
 var FILE = 'AI Weekly Planner - du lieu.json';
 var KEEP = 30;
+/* Mã bí mật đặt sẵn (để trống thì chạy hàm caiDat để tạo). */
+var KEY0 = '';
 
 function caiDat() {
   var p = PropertiesService.getScriptProperties();
-  var k = p.getProperty('KEY');
+  var k = p.getProperty('KEY') || KEY0;
   if (!k) {
     k = Utilities.getUuid().replace(/-/g, '').slice(0, 8);
     p.setProperty('KEY', k);
@@ -53,7 +55,7 @@ function doGet() {
 function doPost(e) {
   var d;
   try { d = JSON.parse(e.postData.contents); } catch (err) { return out_({ ok: false, err: 'bad' }); }
-  var key = PropertiesService.getScriptProperties().getProperty('KEY');
+  var key = PropertiesService.getScriptProperties().getProperty('KEY') || KEY0;
   if (!key) return out_({ ok: false, err: 'nokey' });
   if (String(d.key || '') !== key) return out_({ ok: false, err: 'key' });
   var lock = LockService.getScriptLock();

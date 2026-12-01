@@ -268,7 +268,7 @@ function drApply(j,why){
   if(MODE==='USER')snapshot('Trước khi tải dữ liệu từ Drive');
   const d=j.data;D={tasks:d.tasks||[],ws:d.ws||[],mt:d.mt||[],set:{...defSet(),...(d.set||{})},hist:d.hist&&Array.isArray(d.hist.events)?{weeks:{},...d.hist}:{events:[],weeks:{}}};
   MODE='USER';PROBLEMS=[];DR.rev=j.rev;DR.at=j.at;DR.dirty=0;DR.remote=null;DR.err='';drState='ok';drSave();
-  drSilent=true;persist();drSilent=false;autoWeek();if(nd16Fix(true)+proj16(true))persist();render();toast(why||'Đã tải dữ liệu mới nhất từ Drive');
+  drSilent=true;persist();drSilent=false;autoWeek();if(nd16Fix(true)+proj16(true)+bgTitles())persist();render();toast(why||'Đã tải dữ liệu mới nhất từ Drive');
 }
 async function drPull(manual,quiet){
   if(!drOn()||drBusy)return;if(!manual&&Date.now()-drLastPull<45000)return;drLastPull=Date.now();
@@ -285,8 +285,14 @@ async function drPull(manual,quiet){
   if(DR.dirty&&MODE==='USER'){drPush(false);return}
   drState='ok';DR.err='';drSave();drUi();if(manual&&!quiet)toast('Dữ liệu trên máy đã khớp với Drive');
 }
+function drKey0(save){if(DR.key)return DR.key;if(!DR.newKey){const a=new Uint8Array(4);crypto.getRandomValues(a);DR.newKey=[...a].map(x=>x.toString(16).padStart(2,'0')).join('')}if(save)drSave();return DR.newKey}
+let GS='';const gsLoad=()=>GS?Promise.resolve(GS):fetch('drive-sync/Code.gs').then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>GS=t);
+const gsCode=()=>GS.replace("var KEY0 = '';","var KEY0 = '"+drKey0(1)+"';");
+const drLink=()=>location.href.split('#')[0]+'#ket-noi='+encodeURIComponent(DR.url)+'&k='+encodeURIComponent(DR.key);
+function copyTxt(t,ok,box){const done=()=>toast(ok);const fb=()=>{if(box){box.classList.remove('hide');box.value=t;box.focus();box.select();toast('Không copy tự động được: mã đã hiện trong ô, bấm giữ để chọn tất cả rồi copy')}else toast('Không copy được')};
+  try{navigator.clipboard.writeText(t).then(done,()=>{try{if(box){box.classList.remove('hide');box.value=t;box.select();if(document.execCommand('copy')){done();return}}}catch(e){}fb()})}catch(e){fb()}}
 async function drConnect(){
-  const url=($('drUrl').value||'').trim(),key=($('drKey').value||'').trim();
+  const url=($('drUrl').value||'').trim(),key=($('drKey').value||'').trim()||drKey0();
   if(!drUrlOk(url)){toast('Địa chỉ phải bắt đầu bằng https://script.google.com/ và kết thúc bằng /exec');return}
   if(!key){toast('Nhập mã bí mật');return}
   $('drMsg').textContent='Đang kết nối…';let j;
@@ -586,7 +592,7 @@ V['ke-hoach-tuan']=()=>{
   const wk=wkView,dates=weekDates(wk),all=weekTasks(wk),cf=conflicts(all),vis=all.filter(t=>!filt[t.wsId]),s=stats(all),past=wk<curWk();
   const free=dates.reduce((a,d)=>a+(cutoff(d)<INF?freeOn(board(all),d,0).reduce((x,[p,q])=>x+q-p,0):0),0);
   return`<h2>Kế hoạch tuần</h2><p class="lead">${esc(wkTitle(wk))} · ${s.d}/${s.t} việc xong · đã xếp ${hrs(all.filter(t=>validT(t.start)).reduce((a,t)=>a+(+t.dur||0),0))} · còn trống ${hrs(free)}${cf.size?` · <b style="color:var(--redt)">${cf.size} việc trùng giờ</b>`:''}</p>
-  <div class="row" style="margin-bottom:12px"><button class="ghost sm" data-wk="-7">‹ Tuần trước</button><button class="ghost sm" data-wk="0">Tuần này</button><button class="ghost sm" data-wk="7">Tuần sau ›</button><span class="sp"></span>${past?'<span class="note">Tuần đã qua chỉ xem lại.</span>':`<button class="sm" data-act="autoplan">Auto Plan</button><button class="sm ghost" data-act="replan">Re-plan</button>`}<button class="sm ghost" data-act="ics">Xuất lịch .ics</button>${bgNeed(wk)?`<button class="sm" data-act="bgplan">Lập lịch dạy từ báo giảng (${bgNeed(wk)} buổi)</button>`:''}</div>
+  <div class="row" style="margin-bottom:12px"><button class="ghost sm" data-wk="-7">‹ Tuần trước</button><button class="ghost sm" data-wk="0">Tuần này</button><button class="ghost sm" data-wk="7">Tuần sau ›</button><span class="sp"></span>${past?'<span class="note">Tuần đã qua chỉ xem lại.</span>':`<button class="sm" data-act="autoplan">Auto Plan</button><button class="sm ghost" data-act="replan">Re-plan</button>`}<button class="sm ghost" data-act="ics">Xuất lịch .ics</button>${bgNeed(wk)?`<button class="sm" data-act="bgplan">Lập lịch dạy và soạn bài từ báo giảng</button>`:''}</div>
   <div class="chips">${D.ws.map(w=>`<button class="chip ${filt[w.id]?'off':''}" data-filt="${esc(w.id)}"><span class="dot" style="background:${esc(w.col)}"></span>${esc(w.name)}</button>`).join('')}</div>
   <div class="week">${dates.map(d=>{const its=vis.filter(t=>t.date===d).sort((x,y)=>(validT(x.start)?toMin(x.start):-1)-(validT(y.start)?toMin(y.start):-1)),cap=capacity(d),used=all.filter(t=>t.date===d&&validT(t.start)).reduce((a,t)=>a+(+t.dur||0),0);
     return`<div class="col ${d===today()?'today':''} ${D.set.days[dow(d)]?'':'off'}"><h4>${esc(DL[dow(d)])} ${esc(vn(d))}</h4><div class="cap">${cap?`${hrs(used)} / ${hrs(cap)}`:'Ngày nghỉ'}</div><div class="meter"><i style="width:${cap?Math.min(100,Math.round(used/cap*100)):0}%"></i></div>
@@ -692,14 +698,18 @@ V['cai-dat']=()=>{
   <div class="panel" style="border-left-color:var(--ok)" id="drive"><h3>Lưu vào Google Drive</h3>
    <p class="note" id="drState">${esc(drText())}</p>
    <p class="note">Dữ liệu được lưu thành tệp trong thư mục <b>AI Weekly Planner</b> trên Google Drive của bạn, qua một máy chủ Apps Script nhỏ do chính bạn tạo (miễn phí). Mở app trên máy khác, nhập cùng địa chỉ và mã là thấy dữ liệu. Mỗi ngày Drive giữ thêm một bản sao lưu, 30 ngày gần nhất.</p>
-   <details ${DR.on?'':'open'}><summary class="note" style="cursor:pointer;font-weight:600">Cách cài đặt (làm một lần, khoảng 5 phút)</summary><ol class="note" style="line-height:1.7">
-    <li>Bấm <b>Copy mã Apps Script</b> bên dưới. Mở <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a> → Dự án mới, xoá mã có sẵn, dán vào, bấm Lưu.</li>
-    <li>Chọn hàm <b>caiDat</b> trên thanh công cụ, bấm <b>Chạy</b>, cho phép quyền Google Drive. Mở <b>Nhật ký thực thi</b> để xem <b>mã bí mật</b> (8 ký tự).</li>
-    <li>Bấm <b>Triển khai → Tùy chọn triển khai mới</b> → loại <b>Ứng dụng web</b>. Thực thi với tư cách: <b>Tôi</b>. Người có quyền truy cập: <b>Bất kỳ ai</b>. Bấm Triển khai và chép địa chỉ kết thúc bằng <b>/exec</b>.</li>
-    <li>Dán địa chỉ và mã bí mật vào hai ô dưới rồi bấm <b>Kết nối</b>. Trên máy khác, chỉ cần làm bước này.</li></ol>
-    <div class="row"><button class="sm ghost" data-act="dr-code">Copy mã Apps Script</button><a href="https://github.com/dilian120890/html---game/blob/main/ke-hoach-tuan/drive-sync/Code.gs" target="_blank" rel="noopener">Xem mã trên GitHub</a></div></details>
-   <div class="form" style="margin-top:12px"><label class="w2">Địa chỉ ứng dụng web (…/exec)<input id="drUrl" value="${esc(DR.url||'')}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label><label>Mã bí mật<input id="drKey" value="${esc(DR.key||'')}" autocomplete="off"></label><label>Tên máy này<input id="drDev" value="${esc(DR.device)}"></label></div>
-   <div class="row" style="margin-top:10px"><button class="sm" data-act="dr-connect">${DR.on?'Kết nối lại':'Kết nối'}</button>${DR.on?'<button class="sm ghost" data-act="dr-sync">Đồng bộ ngay</button><button class="sm ghost" data-act="dr-off">Ngắt kết nối</button>':''}<span class="note" id="drMsg"></span></div></div>
+   ${DR.on?'':'<p class="note"><b>Nên làm trên máy tính</b> (trang Apps Script khó dùng trên điện thoại). Xong một lần, điện thoại chỉ cần mở link kết nối.</p>'}
+   <details ${DR.on?'':'open'}><summary class="note" style="cursor:pointer;font-weight:600">Cách cài đặt (làm một lần, khoảng 3 phút)</summary><ol class="note" style="line-height:1.8">
+    <li>Bấm <b>Copy mã Apps Script</b> (mã đã có sẵn mã bí mật của bạn: <b>${esc(drKey0())}</b>).</li>
+    <li>Mở <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com → Dự án mới</a>. Xoá mã có sẵn, dán mã vừa copy, bấm biểu tượng <b>Lưu</b> 💾.</li>
+    <li>Bấm nút xanh <b>Triển khai → Tùy chọn triển khai mới</b>. Bấm bánh răng ⚙ cạnh "Chọn loại", chọn <b>Ứng dụng web</b>. Thực thi với tư cách: <b>Tôi</b>. Người có quyền truy cập: <b>Bất kỳ ai</b>. Bấm <b>Triển khai</b>.</li>
+    <li>Google hỏi quyền: bấm <b>Cấp quyền truy cập</b> → chọn tài khoản của bạn → nếu thấy "Google chưa xác minh ứng dụng này" thì bấm <b>Nâng cao → Đi tới … (không an toàn)</b> → <b>Cho phép</b>. Đây là mã của chính bạn, chỉ đọc ghi thư mục AI Weekly Planner.</li>
+    <li>Copy <b>URL ứng dụng web</b> (kết thúc bằng <b>/exec</b>), dán vào ô đầu tiên bên dưới. App tự kết nối.</li></ol>
+    <div class="row"><button class="sm" data-act="dr-code">Copy mã Apps Script</button><button class="sm ghost" data-act="dr-show">Hiện mã để tự chép</button></div>
+    <textarea id="drCodeBox" class="hide" readonly style="margin-top:8px;height:140px;font-family:monospace;font-size:12px"></textarea></details>
+   <div class="form" style="margin-top:12px"><label class="w2">Địa chỉ ứng dụng web (…/exec)<input id="drUrl" value="${esc(DR.url||'')}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label><label>Mã bí mật<input id="drKey" value="${esc(DR.key||drKey0())}" autocomplete="off"></label><label>Tên máy này<input id="drDev" value="${esc(DR.device)}"></label></div>
+   <div class="row" style="margin-top:10px"><button class="sm" data-act="dr-connect">${DR.on?'Kết nối lại':'Kết nối'}</button>${DR.on?'<button class="sm ghost" data-act="dr-sync">Đồng bộ ngay</button><button class="sm ghost" data-act="dr-off">Ngắt kết nối</button>':''}<span class="note" id="drMsg"></span></div>
+   ${DR.on?`<div style="margin-top:12px"><p class="note"><b>Dùng trên điện thoại hoặc máy khác:</b> gửi link kết nối này cho chính bạn (Zalo, email), rồi mở bằng Chrome/Safari trên máy đó. App tự kết nối và tải dữ liệu về. Link có mã bí mật, đừng gửi cho người khác.</p><div class="row"><button class="sm ghost" data-act="dr-link">Copy link kết nối</button></div></div>`:''}</div>
   <div class="panel"><h3>Lưu trữ trên máy này</h3><p class="note">Chế độ: <b>${MODE}</b> · ${D.tasks.length} nhiệm vụ · khoảng ${Math.round(size/1024)} KB. Dữ liệu chỉ nằm trong trình duyệt này, không gửi lên máy chủ nào.</p>
    <div class="scroll"><table class="tbl"><thead><tr><th>Khóa lưu trữ</th><th>Kích thước</th></tr></thead><tbody>${Object.values(K).map(k=>`<tr><td><code>${esc(k)}</code></td><td class="n">${LS.get(k)==null?'chưa có':Math.round((LS.get(k)||'').length/1024*10)/10+' KB'}</td></tr>`).join('')}</tbody></table></div>
    <div class="row" style="margin-top:12px"><button class="sm" data-act="export">Tải bản sao lưu (.json)</button><button class="sm ghost" data-act="copyjson">Copy bản sao lưu</button><label class="sm ghost" style="display:inline-flex"><input type="file" id="impFile" accept=".json,application/json" class="hide"><span class="chip" style="cursor:pointer">Chọn file để nhập…</span></label><button class="sm ghost" data-act="snap">Tạo bản sao lưu ngay</button><button class="sm ghost" data-act="check">Kiểm tra toàn vẹn dữ liệu</button></div>
@@ -711,10 +721,13 @@ V['cai-dat']=()=>{
 function render(){
   setBanners();
   const fn=V[view]||V['tong-quan'];
-  $('view').innerHTML=fn();
+  try{$('view').innerHTML=fn()}catch(e){console.error(e);$('view').innerHTML=`<h2>Trang này đang lỗi</h2><p class="lead">Dữ liệu vẫn an toàn. Bạn chụp màn hình này gửi Claude để sửa nhé.</p><pre class="out">${esc(String(e&&e.stack||e)).slice(0,600)}</pre>`}
 }
 let INSTALL=null;const STANDALONE=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-function route(){const h=location.hash.slice(1);view=V[h]?h:'tong-quan';render();window.scrollTo(0,0)}
+function route(){const h0=location.hash.slice(1);
+  if(h0.startsWith('ket-noi=')){const q=new URLSearchParams(h0);const u=q.get('ket-noi')||'',k=q.get('k')||'';history.replaceState(null,'',location.pathname+'#cai-dat');view='cai-dat';render();
+    if(drUrlOk(u)&&k){$('drUrl').value=u;$('drKey').value=k;drConnect();$('drive')?.scrollIntoView()}return}
+  const h=h0;view=V[h]?h:'tong-quan';render();window.scrollTo(0,0)}
 
 /* ================= dialogs ================= */
 let dlgSubmit=null;
@@ -895,13 +908,13 @@ function applyND16(){
   ND16.extra.forEach(([title,dur,pr,note])=>{if(D.tasks.some(t=>t.title===title))return;const t={id:uid(),title,wsId:(D.ws.find(w=>/giảng dạy/i.test(w.name))||D.ws[0]||{}).id||'',mtId:'',date:'',start:'',dur,deadline:fri,priority:pr,status:'todo',note,rolloverCount:0,originalDate:'',originalDeadline:fri,src:ND16.src,createdAt:now};
     const s=findSlot(b,dur,dates,from,0,fri);if(s){occupy(b,{...s,m:dur});t.date=t.originalDate=s.date;t.start=s.start}D.tasks.push(t);add++});
   logE({type:'import',src:ND16.src,reason:`Gắn nội dung học tập tuần 16–17: cập nhật ${n} việc, thêm ${add} việc`});
-  nd16Fix(true);proj16(true);
+  nd16Fix(true);proj16(true);bgTitles();
   wkView=wk;commit(`Đã gắn nội dung bài học vào ${n} việc và thêm ${add} việc`);
 }
 /* ================= Báo giảng và chương trình giảng dạy (file NỘI DUNG HỌC TẬP HÀNG TUẦN G2627) =================
    Các môn cô dạy: STEAM/TNXH 1, 2, 3 (cả Science 1G1), Khoa học 4, Công nghệ 3, 4, 6, 7, 8. Mỗi dòng: [tuần, thứ (0 = Thứ Hai), môn – lớp,
    [tiết theo TKB], [tiết thứ theo PPCT], tên bài/chủ đề, nhiệm vụ học tập, cách thức đánh giá, ghi chú]. Báo cáo chỉ đọc dữ liệu này. */
-const BG={at:'26/11/2026',url:'https://docs.google.com/spreadsheets/d/1R-xXQDcHWf_X-nok1NlQwG6CdP658Ro03hGsgdgbPJw/edit',w1:'2026-08-10',
+const BG={at:'01/12/2026',url:'https://docs.google.com/spreadsheets/d/1R-xXQDcHWf_X-nok1NlQwG6CdP658Ro03hGsgdgbPJw/edit',w1:'2026-08-10',
   per:{1:'07:55',2:'08:30',3:'09:19',4:'09:56',5:'10:46',6:'13:10',7:'13:47',8:'14:37',9:'15:12'},rows:[
 [1,1,"Science 1G1",[4,5],
 [1,2],"Period 1: Introductory Lesson + Diagnostic Test + Period 2: Living Things","Complete Science Workbook, pages 4-5","Teacher observes and evaluates students' behavior in class -Teacher corrects the workbook. – -Teacher gives Taxa coins (rewards points) to students who can complete their homework.",""],
@@ -1010,11 +1023,19 @@ const BG={at:'26/11/2026',url:'https://docs.google.com/spreadsheets/d/1R-xXQDcHW
 [16,4,"STEAM 1G1",[1,2],
 [30,31],"DỰ ÁN 15: HÀNH TRÌNH ĐẾN LỄ HỘI MÙA XUÂN - Tiết 2: Chế tạo và Thử nghiệm + DỰ ÁN 16 (MỞ RỘNG): KỸ SƯ NHÍ XÂY CẦU VƯỢT - Tiết 1: Khám phá và Thiết kế","Chế tạo: Bố trí thảm sa bàn giao thông theo bản thiết kế; lắp đặt đèn tín hiệu, biển báo, vạch kẻ đường và trang trí cổng Lễ hội văn hóa. – Thử nghiệm/Cải tiến: Mô phỏng \"Hành trình văn minh\" – điều khiển nhân vật, xe cộ trên sa bàn tuân thủ đèn tín hiệu, đi v","Đánh giá qua thực hành mô phỏng: Tuân thủ đúng quy tắc giao thông (dừng đèn đỏ, đi vỉa hè, qua đường đúng vạch). – Đánh giá qua sản phẩm: Sa bàn sắp xếp hợp lý, trang trí được điểm Lễ hội. – Đánh giá ",""],
 [17,0,"Science 1G1",[6,7],
-[],"","","-Teacher corrects the workbook. -Teacher gives Taxa coins (rewards points) to students who can complete their homework.",""],
+[58,59],"Reptiles + Amphibians","Students can say that reptiles lay eggs on land and baby reptiles look like small adults. – Students can put the life cycle of a frog in order: eggs, tadpole, froglet, frog.","-Teacher corrects the workbook. -Teacher gives Taxa coins (rewards points) to students who can complete their homework.",""],
 [17,2,"STEAM 1G1",[4],
 [32],"DỰ ÁN 16 (MỞ RỘNG): KỸ SƯ NHÍ XÂY CẦU VƯỢT - Tiết 2: Chế tạo và Thử nghiệm","Chế tạo: Thi công mô hình cầu vượt đi bộ bằng giấy bìa theo bản vẽ tiết 1 (gấp nếp tăng độ cứng, dựng trụ cầu bằng lõi giấy/khối gỗ). – Thử nghiệm & Cải tiến: Thử thách chịu tải bằng vật nặng tăng dần (cục tẩy, khối gỗ, đồng xu), tìm điểm yếu và gia cố; hoàn t","Đánh giá qua sản phẩm: Mô hình cầu vượt vững chắc, đúng bản vẽ, chịu được tải trọng quy định (5–10 vật nặng nhỏ). – Đánh giá qua thực hành: Phát hiện điểm yếu và đề xuất cách gia cố. – Thực hiện thông",""],
 [17,3,"Science 1G1",[3,4],
-[],"","","-Teacher corrects the workbook. -Teacher gives Taxa coins (rewards points) to students who can complete their homework.",""],
+[60,61],"Reptiles + Amphibians","Students can say that reptiles lay eggs on land and baby reptiles look like small adults. – Students can put the life cycle of a frog in order: eggs, tadpole, froglet, frog.","-Teacher corrects the workbook. -Teacher gives Taxa coins (rewards points) to students who can complete their homework.",""],
+[18,0,"Science 1G1",[6,7],
+[],"","","",""],
+[18,2,"STEAM 1G1",[4],
+[],"","","",""],
+[18,3,"Science 1G1",[3,4],
+[],"","","",""],
+[18,4,"STEAM 1G1",[1,2],
+[],"","","",""],
 [1,0,"STEAM 2G1",[6,7],
 [1,2],"Bài 1: Các thế hệ trong gia đình (Dự án: Family Tree)","• Khám phá gia đình nhiều thế hệ. – • Thiết kế bản phác thảo cây gia đình. – • Tạo hình cắt dán sơ đồ 2D. – • Thử nghiệm, cải tiến và trình bày.","Phiếu học tập – Bản vẽ phác thảo – Sơ đồ 2D",""],
 [2,0,"STEAM 2G1",[6,7],
@@ -1048,7 +1069,7 @@ const BG={at:'26/11/2026',url:'https://docs.google.com/spreadsheets/d/1R-xXQDcHW
 [16,0,"STEAM 2G1",[6,7],
 [27,28],"Dự án 14: Racing Rockets","Khám phá: Khảo sát các phương tiện giao thông và tìm hiểu nguyên lý phản lực. – Thiết kế: Lập bản vẽ kỹ thuật cho mô hình xe Racing Rockets. – Chế tạo: Thực hành lắp ráp mô hình xe tên lửa khí nén. – Thử nghiệm & Báo cáo: Vận hành xe trên đường đua, thực hiện ","Đánh giá qua hồ sơ học tập: Đo lường thông qua 3 Phiếu học tập (Khám phá giao thông & nguyên lý, Bản thiết kế kỹ thuật, Nhật ký đường đua & báo cáo cải tiến). – Đánh giá qua sản phẩm thực tế: Đánh giá",""],
 [17,0,"STEAM 2G1",[8,9],
-[],"","","",""],
+[33,34],"DỰ ÁN 16 STEAM MỞ RỘNG: DIZZYING HEIGHTS (Những tòa tháp chọc trời) - Tiết 1: Khám phá và Thiết kế kỹ thuật + DỰ ÁN 16 STEAM MỞ RỘNG: DIZZYING HEIGHTS - Tiết 2: Chế tạo và Thử thách cuồng phong","Chia sẻ kết quả tự tìm hiểu về các tòa tháp cao nhất Việt Nam. – Tìm hiểu nguyên lý trọng tâm (chân đế rộng, nặng thì tháp vững) và lực cản gió. – Phác thảo bản vẽ tháp trên PHT số 1 (Bản thiết kế \"Dizzying Heights\"). Thi công tháp đứng độc lập cao 30–50 cm th","Đánh giá qua hồ sơ học tập: PHT số 1 (Bản thiết kế \"Dizzying Heights\"). – Đánh giá quá trình: Bảng checklist cuối tiết (hợp tác nhóm, giải thích được nguyên lý trọng tâm). Đánh giá qua sản phẩm: Tháp ",""],
 [1,3,"STEAM 3G1",[4,5],
 [],"Dự án 1: Gia đình trong trái tim em","• Phân loại họ nội ngoại và các mốc thời gian. – • Phác thảo sơ đồ cây và trục thời gian. – • Cắt dán và chế tạo sản phẩm. – • Đánh giá độ bền và chia sẻ thông điệp.","Phiếu học tập – Sản phẩm thực tế","Lấy tiết phục vụ chương trình Phòng vệ thông minh."],
 [1,4,"Công nghệ 3G1",[7,8],
@@ -1176,7 +1197,7 @@ const BG={at:'26/11/2026',url:'https://docs.google.com/spreadsheets/d/1R-xXQDcHW
 [14,4,"Công nghệ 6G1",[5,6],
 [13,14],"DỰ ÁN 2: FOOD SCIENCE LAB – KHAI VẤN DINH DƯỠNG & BẢO QUẢN THỰC PHẨM – Thử nghiệm và kiểm tra sản phẩm + DỰ ÁN 2: FOOD SCIENCE LAB – KHAI VẤN DINH DƯỠNG & BẢO QUẢN THỰC PHẨM – An toàn thực phẩm & Thiết kế Cẩm nang","Mang hũ rau củ muối chua về bàn nhóm, quan sát sự thay đổi về màu sắc, độ giòn và mức nước ngâm. – Sử dụng dải giấy quỳ tím nhúng vào nước muối chua, so sánh màu sắc với bảng màu chuẩn để nhận biết môi trường axit (quỳ tím hóa đỏ/hồng). – Thảo luận nhóm đơn gi","Sản phẩm: Phiếu ghi chép kết quả thực nghiệm (màu quỳ tím, độ giòn, hương vị). – Công cụ/Tiêu chí đánh giá: Đánh giá kỹ năng thao tác thực hành (nhúng giấy quỳ, so màu) và mức độ hoàn thành phiếu ghi ",""],
 [16,4,"Công nghệ 6G1",[5,6],
-[15,16],"DỰ ÁN 2: FOOD SCIENCE LAB – KHAI VẤN DINH DƯỠNG & BẢO QUẢN THỰC PHẨM – Trình bày dự án: Food Science Lab + Ôn tập học kì 1 (Nhà ở & Thực phẩm)","Trưng bày lọ rau củ muối chua thành phẩm; đánh giá cảm quan (mùi, vị, độ giòn, màu sắc) sản phẩm của nhóm mình và nhóm bạn. – Thuyết trình báo cáo kết quả thực nghiệm, giải thích cơ chế lên men của vi khuẩn Lactic; phản biện, góp ý và đề xuất hướng khắc phục. ","Sản phẩm: Lọ thành phẩm và PHT Báo cáo & Đánh giá cảm quan. – Công cụ/Tiêu chí: Rubric đánh giá năng lực (Khoa học – hiểu biết về vi khuẩn Lactic; Giải quyết vấn đề & Đánh giá cảm quan; Trình bày & Ng",""],
+[16],"Ôn tập học kì 1 (Nhà ở & Thực phẩm)","Hệ thống hóa kiến thức trọng tâm 2 chủ đề: Nhà ở (kiến trúc, không gian) và Thực phẩm (dinh dưỡng, bảo quản, chế biến). – Mã hóa thông tin thành từ khóa, thiết kế \"Sơ đồ tư duy hình khối\" (Block Mind Map) liên kết không gian bếp với nguyên tắc an toàn vệ sinh ","Sản phẩm: Sơ đồ tư duy hình khối liên kết kiến thức HK1. – Công cụ/Tiêu chí: Rubric đánh giá năng lực; GV quan sát mức độ chủ động, tích cực trong ôn tập.",""],
 [2,4,"Công nghệ 7G1",[3,4],
 [1,2],"DỰ ÁN 1: BIO-AGRI LAB","Trình bày được vai trò, quy trình trồng trọt. – Thực hiện được việc làm đất, chuẩn bị giá thể. – Quan sát hiện tượng mao dẫn ở thực vật (thí nghiệm hoa đổi màu). – Ứng dụng hiện tượng mao dẫn để thiết kế chậu tự tưới.","Phiếu học tập – Phiếu quan sát – Bản thiết kế sản phẩm",""],
 [4,4,"Công nghệ 7G1",[3,4],
@@ -1246,22 +1267,58 @@ function bgPanel(B){
   ${B.L.map(x=>`<tr><td>${esc(vn(x.date))}</td><td>${esc(x.k)}</td><td class="n">${esc(x.pp.join(', ')||'—')}</td><td>${esc(x.bai||'—')}${x.nv?`<div class="note">Nhiệm vụ: ${esc(x.nv)}</div>`:''}${x.dg?`<div class="note">Đánh giá: ${esc(x.dg)}</div>`:''}</td><td>${esc(x.st.s)}</td></tr>`).join('')}</tbody></table></div></details>
   ${B.warn.length?`<h3 style="margin-top:12px">Cần kiểm tra trong báo giảng (${B.warn.length})</h3><ul class="note">${B.warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}</div>`;
 }
-/* lập lịch dạy cho một tuần từ báo giảng (tuần chưa có việc dạy) */
+const bgWk=date=>Math.floor((parse(date)-parse(BG.w1))/864e5/7)+1;
+/* tên bài gọn: đổi chữ in hoa toàn bộ, cắt bớt khi quá dài */
+const BGKEEP=new Set(['STEAM','AI','PHT','HK','HKI','HKII','PPCT','TNXH','3D']);
+function bgShort(s){s=String(s||'').replace(/\s+/g,' ').trim();
+  s=s.replace(/[\p{L}\d]+/gu,w=>/\p{Ll}/u.test(w)||w.length<2||BGKEEP.has(w)||!/\p{Lu}/u.test(w)?w:w.toLowerCase());
+  s=s.replace(/(^|[.:–\-+(]\s*|"\s*)(\p{Ll})/gu,(m,a,c)=>a+c.toUpperCase());
+  return s.length>110?s.slice(0,107).trim()+'…':s}
+function bgBai(k,n){const seen=new Set();return bgAll().filter(x=>x.k===k&&x.w===n&&x.bai).map(x=>bgShort(x.bai)).filter(b=>!seen.has(b)&&seen.add(b)).join('; ')}
+/* tên việc ghi rõ bài: Dạy … / Soạn giáo án … / Chuẩn bị đồ dùng … / Nhận xét … */
+const KIND={day:'Dạy',soan:'Soạn giáo án',cb:'Chuẩn bị đồ dùng, học liệu',nx:'Nhận xét, đánh giá học sinh'};
+const bgOf=t=>{const f=d=>bgAll().find(x=>x.k===t.lesson.k&&x.date===d);const a=f(t.originalDate||t.date),b=f(t.date);return a&&a.bai?a:b&&b.bai?b:a||b};
+/* buổi 2 tiết có 2 bài mà việc chỉ 1 tiết: lấy đúng bài của tiết đó */
+function bgPart(t,x){const pr=x.bai.split(' + '),ti=String(t.lesson.ti||'');if(pr.length===x.p.length&&/^\d+$/.test(ti)){const i=x.p.indexOf(+ti);if(i>=0)return pr[i]}return x.bai}
+function bgTitle(t){const L=t.lesson;if(!L)return t.title;
+  if(L.kind==='day'){const x=bgOf(t),bai=x&&x.bai?bgShort(bgPart(t,x)):'';return`Dạy ${L.k}${L.room?' – P'+L.room:''} (tiết ${L.ti})${bai?': '+bai:''}`}
+  const bai=bgBai(L.k,L.w),off=!bai&&bgAll().some(x=>x.k===L.k&&x.w===L.w&&bgState(x).off);return`${KIND[L.kind]} ${L.k} tuần ${L.w}: ${bai||(off?'nghỉ, không có tiết':'chờ báo giảng ghi bài')}`}
+function bgTitles(){
+  if(MODE==='RECOVERY'||!D.tasks)return 0;let n=0;
+  D.tasks.forEach(t=>{
+    if(!t.lesson){let m;
+      if((m=t.title.match(/^Dạy (.+?\dG\d)(?: – P(\w+))? \(tiết ([^)]+)\)$/)))t.lesson={kind:'day',k:m[1],room:m[2]||'',ti:m[3]};
+      else if((m=t.title.match(/^(Soạn giáo án|Chuẩn bị đồ dùng, học liệu|Nhận xét, đánh giá học sinh)(?: tuần (\d+))? (.+?\dG\d)$/))){
+        const kind=Object.keys(KIND).find(k=>KIND[k]===m[1]),d=t.originalDate||t.date,base=validD(d)?bgWk(d):16;
+        t.lesson={kind,k:m[3],w:m[2]?+m[2]:kind==='nx'?base:base+1}}
+      else return}
+    const nt=bgTitle(t);if(nt!==t.title){t.title=nt;n++}
+    if(t.lesson.kind==='day'){const x=bgOf(t);if(x&&x.bai&&(!t.detail||t.detail.bai!==x.bai)){t.detail={bai:x.bai,nv:x.nv,dg:x.dg,src:'Báo giảng tuần '+x.w};t.note=`Bài: ${x.bai}${x.pp.length?' · PPCT '+x.pp.join(', '):''}`;n++}}
+    else{const a=bgAll().filter(x=>x.k===t.lesson.k&&x.w===t.lesson.w&&x.bai);if(a.length){const bai=a.map(x=>`${vn(x.date)}: ${x.bai}`).join(' | ');
+      if(!t.detail||t.detail.bai!==bai){t.detail={bai,nv:a.map(x=>x.nv).filter(Boolean).join(' | '),dg:a.map(x=>x.dg).filter(Boolean).join(' | '),src:'Báo giảng tuần '+t.lesson.w};n++}}}
+  });
+  return n;
+}
+/* lập lịch dạy và soạn giáo án cho một tuần từ báo giảng */
 const bgWeek=wk=>bgAll().filter(x=>x.date>=wk&&x.date<=addD(wk,6)&&x.p.length&&!bgState(x).off);
 const bgMiss=wk=>bgWeek(wk).filter(x=>!D.tasks.some(t=>t.title.startsWith('Dạy '+x.k)&&(t.date===x.date||t.originalDate===x.date)));
-const bgNeed=wk=>bgMiss(wk).length;
+const bgPrepMiss=wk=>{const n=bgWk(wk)+1;return[...new Set(bgWeek(wk).map(x=>x.k))].filter(k=>!D.tasks.some(t=>t.lesson&&t.lesson.kind==='soan'&&t.lesson.k===k&&t.lesson.w===n))};
+const bgNeed=wk=>bgMiss(wk).length+bgPrepMiss(wk).length;
 function bgPlan(wk){
   if(MODE==='RECOVERY'){toast('Dữ liệu đang cần khôi phục');return}
-  if(!bgNeed(wk)){toast('Tuần này đã có lịch dạy');return}
+  if(!bgNeed(wk)){toast('Tuần này đã có lịch dạy và soạn bài');return}
   if(MODE==='SAMPLE')D={tasks:[],ws:[{id:uid(),name:'Giảng dạy',col:COLS[0]},{id:uid(),name:'Hành chính',col:COLS[2]},{id:uid(),name:'Dự án',col:COLS[3]},{id:uid(),name:'Phát triển cá nhân',col:COLS[1]}],mt:[],set:defSet(),hist:{events:[],weeks:{[curWk()]:{at:new Date().toISOString()}}}};else snapshot('Trước khi lập lịch dạy từ báo giảng');
   let ws=D.ws.find(w=>/giảng dạy/i.test(w.name));if(!ws){ws={id:uid(),name:'Giảng dạy',col:COLS[0]};D.ws.unshift(ws)}
-  const now=new Date().toISOString(),a=bgMiss(wk);
-  a.forEach(x=>{const st=BG.per[x.p[0]]||'',dur=x.p.length*35;
-    D.tasks.push({id:uid(),title:`Dạy ${x.k} (tiết ${x.p.join('–')})`,wsId:ws.id,mtId:'',date:x.date,start:st,dur,deadline:x.date,priority:'cao',status:'todo',fixed:1,
-      note:`Bài: ${x.bai||'chưa ghi'}${x.pp.length?' · PPCT '+x.pp.join(', '):''}${st?'':' · giờ chưa rõ'}`,detail:{bai:x.bai,nv:x.nv,dg:x.dg,src:'Báo giảng tuần '+x.w},
-      rolloverCount:0,originalDate:x.date,originalDeadline:x.date,src:'bg-t'+x.w,createdAt:now})});
-  logE({type:'import',src:'bg',reason:`Lập lịch dạy ${wkTitle(wk)} từ báo giảng: ${a.length} buổi`});
-  wkView=wk;commit(`Đã thêm ${a.length} buổi dạy từ báo giảng`);
+  const now=new Date().toISOString(),a=bgMiss(wk),pk=bgPrepMiss(wk),n=bgWk(wk),sun=addD(wk,6);
+  const T=o=>({id:uid(),wsId:ws.id,mtId:'',rolloverCount:0,status:'todo',src:'bg-t'+n,createdAt:now,...o});
+  a.forEach(x=>{const st=BG.per[x.p[0]]||'',t=T({lesson:{kind:'day',k:x.k,room:'',ti:x.p.join('–')},date:x.date,start:st,dur:x.p.length*35,deadline:x.date,priority:'cao',fixed:1,
+      note:`Bài: ${x.bai||'chưa ghi'}${x.pp.length?' · PPCT '+x.pp.join(', '):''}${st?'':' · giờ chưa rõ'}`,detail:{bai:x.bai,nv:x.nv,dg:x.dg,src:'Báo giảng tuần '+x.w},originalDate:x.date,originalDeadline:x.date});
+    t.title=bgTitle(t);D.tasks.push(t)});
+  const b=board(D.tasks),dates=weekDates(wk),from=today()>wk?today():wk;let placed=0;
+  pk.forEach(k=>[['soan',60,'cao'],['cb',20,'tb']].forEach(([kind,dur,pr])=>{const t=T({lesson:{kind,k,w:n+1},date:'',start:'',dur,deadline:sun,priority:pr,originalDate:'',originalDeadline:sun,note:`Chuẩn bị cho tuần ${n+1} · 1 giáo án/môn/lớp/tuần`});
+    t.title=bgTitle(t);const s=findSlot(b,dur,dates,from,0,'');if(s){occupy(b,{...s,m:dur});t.date=t.originalDate=s.date;t.start=s.start;placed++}D.tasks.push(t)}));
+  logE({type:'import',src:'bg',reason:`Lập lịch ${wkTitle(wk)} từ báo giảng: ${a.length} buổi dạy, ${pk.length} giáo án`});
+  wkView=wk;commit(`Đã thêm ${a.length} buổi dạy và ${pk.length} giáo án tuần ${n+1}`);
 }
 /* Dự án cô đã làm trong tuần 16 (nguồn: repo html---game trên GitHub Pages), đưa vào kế hoạch làm việc đã xong để báo cáo có minh chứng.
    [ngày, giờ xong, luồng, tên, ghi chú/minh chứng, phút ước tính] */
@@ -1379,12 +1436,15 @@ document.addEventListener('click',e=>{
     case'dr-off':if(!confirmTwice('droff'))return;DR.on=0;drState='off';drSave();render();toast('Đã ngắt kết nối. Dữ liệu trên Drive vẫn giữ nguyên.');break;
     case'dr-remote':drUseRemote();break;
     case'dr-force':if(MODE==='RECOVERY'){toast('Dữ liệu máy này đang hỏng, hãy dùng bản trên Drive');return}DR.remote=null;drState='';drPending=null;drPush(true).then(()=>{render();if(drState==='ok')toast('Đã ghi bản máy này lên Drive')});break;
-    case'dr-code':fetch('drive-sync/Code.gs').then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>navigator.clipboard.writeText(t)).then(()=>toast('Đã copy mã Apps Script')).catch(()=>{toast('Không copy được, mở "Xem mã trên GitHub" để chép');});break;
+    case'dr-code':if(GS)copyTxt(gsCode(),'Đã copy mã Apps Script, giờ dán vào script.google.com',$('drCodeBox'));else gsLoad().then(()=>copyTxt(gsCode(),'Đã copy mã Apps Script',$('drCodeBox'))).catch(()=>toast('Chưa tải được mã, kiểm tra mạng rồi bấm lại'));break;
+    case'dr-show':gsLoad().then(()=>{const b=$('drCodeBox');b.classList.remove('hide');b.value=gsCode();b.focus();b.select()}).catch(()=>toast('Chưa tải được mã, kiểm tra mạng'));break;
+    case'dr-link':copyTxt(drLink(),'Đã copy link kết nối');break;
     case'accept-recovery':snapshot('Trước khi tiếp tục với dữ liệu còn lại');MODE='USER';PROBLEMS=[];commit('Đã tiếp tục và lưu dữ liệu hiện có');break;
     case'addws':{const n=$('newWs').value.trim();if(!n){$('newWs').focus();return}D.ws.push({id:uid(),name:n,col:COLS[D.ws.length%COLS.length]});commit('Đã thêm luồng');break}
     case'newmt':mtDlg({id:uid(),title:'',wsId:D.ws[0]?.id||'',priority:'tb',deadline:'',desc:'',mode:'w',h:1,n:1,per:'',day:-1,time:'',steps:'',createdAt:new Date().toISOString()},true);break;
     case'copyrep':navigator.clipboard.writeText($('repTxt').textContent).then(()=>toast('Đã copy báo cáo')).catch(()=>toast('Không copy được, hãy bôi đen và copy tay'));break;
-    case'install':if(INSTALL){INSTALL.prompt();INSTALL.userChoice.finally(()=>{INSTALL=null;render()})}else{location.hash='cai-dat';setTimeout(()=>$('cai-app')?.scrollIntoView({behavior:'smooth'}),80)}break;
+    case'install':if(INSTALL){INSTALL.prompt();INSTALL.userChoice.finally(()=>{INSTALL=null;render()})}else{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),inapp=/FBAN|FBAV|Zalo|Instagram|Line\/|wv\)/.test(navigator.userAgent);
+      openDlg('Cài app lên điện thoại',`<p>${inapp?'Bạn đang mở trong trình duyệt của ứng dụng khác (Zalo, Facebook…), ở đây không cài được. Bấm ⋮ hoặc ⋯ → <b>Mở bằng trình duyệt</b>, rồi bấm Cài app lại.':ios?'Trên iPhone/iPad, mở trang này bằng <b>Safari</b>, bấm nút Chia sẻ <b>⬆</b> ở thanh dưới → kéo xuống chọn <b>Thêm vào MH chính</b> → <b>Thêm</b>.':'Trong Chrome, bấm menu <b>⋮</b> ở góc trên → <b>Cài đặt ứng dụng</b> hoặc <b>Thêm vào màn hình chính</b> → <b>Cài đặt</b>. Nếu không thấy, tải lại trang sau 1 phút rồi thử lại.'}</p><p class="note">Sau khi cài, mở app từ biểu tượng <b>Kế hoạch tuần</b> trên màn hình chính.</p>`,'<button value="cancel" class="sm">Đã hiểu</button>',null)}break;
     case'export':download(`ai-weekly-planner-${today()}.json`,exportJSON(),'application/json');break;
     case'copyjson':navigator.clipboard.writeText(exportJSON()).then(()=>toast('Đã copy bản sao lưu')).catch(()=>{$('impTxt').value=exportJSON();toast('Không copy được, nội dung đã đưa vào ô bên dưới')});break;
     case'importtxt':importData($('impTxt').value);break;
@@ -1414,6 +1474,8 @@ document.addEventListener('change',e=>{
 });
 let qT;document.addEventListener('input',e=>{if(e.target.id==='fq'){clearTimeout(qT);qT=setTimeout(()=>{const p=e.target.selectionStart;tq.q=e.target.value;render();const f=$('fq');f.focus();f.setSelectionRange(p,p)},300)}});
 window.addEventListener('hashchange',route);
+document.addEventListener('input',e=>{if(e.target.id==='drUrl'&&/\/exec$/.test(e.target.value.trim())&&drUrlOk(e.target.value.trim())&&e.target.value.trim()!==DR.url)drConnect()});
+gsLoad().catch(()=>{});
 /* app điện thoại (PWA): cài lên màn hình chính, chạy khi mất mạng */
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL=e;if(view==='cai-dat')render()});
 window.addEventListener('appinstalled',()=>{INSTALL=null;toast('Đã cài app Kế hoạch tuần');render()});
@@ -1424,10 +1486,8 @@ window.addEventListener('focus',()=>drPull(false));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')drPull(false)});
 setInterval(()=>drPull(false),5*60000);
 window.addEventListener('online',()=>{if(DR.dirty)drPush(false)});
-window.__planner={bgReport,bgPlan,bgAll,applyND16,get D(){return D},get MODE(){return MODE},get DR(){return DR},drPull,buildPlan,applyPlan,rollTask,report,integrity,setNow(d){NOWD=d}};
-nd16Fix(false);
-proj16(false);
-route();
+window.__planner={bgTitles,bgPlan,bgAll,applyND16,get D(){return D},get MODE(){return MODE},get DR(){return DR},drPull,buildPlan,applyPlan,rollTask,report,integrity,setNow(d){NOWD=d}};
+nd16Fix(false);proj16(false);if(bgTitles()&&MODE==='USER')persist();route();
 if(drOn())setTimeout(()=>drPull(true,true),300);
 }
 </script>
