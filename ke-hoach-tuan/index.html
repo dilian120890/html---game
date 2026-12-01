@@ -2,7 +2,15 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d3fbf">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kế hoạch tuần">
 <title>AI Weekly Planner · Kế hoạch tuần</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;800&display=swap" rel="stylesheet">
@@ -126,6 +134,21 @@ dialog::backdrop{background:rgba(10,15,40,.5)}
 @media(max-width:860px){.app{grid-template-columns:1fr}.rail{position:sticky;height:auto;border-right:0;border-bottom:5px solid var(--red);padding:12px 12px 8px;z-index:20}.rail .sub,.rail .mode{display:none}.rail h1{font-size:18px;margin-bottom:8px}.rail nav{flex-direction:row;overflow-x:auto;scroll-snap-type:x proximity}.rail nav a{flex:none;padding:8px 10px}.grid2{grid-template-columns:1fr}.form{grid-template-columns:1fr 1fr}.f4{grid-template-columns:1fr 1fr}.f4>:first-child{grid-column:1/-1}}
 @media(max-width:600px){.week{grid-template-columns:1fr}.kpi{grid-template-columns:1fr 1fr}.it{grid-template-columns:88px 26px minmax(0,1fr)}.tm{font-size:13px}.it .act{grid-column:3}.bars .r{grid-template-columns:minmax(0,1fr) 100px}.bars .b{grid-column:1/-1;grid-row:2}.form .w2{grid-column:1/-1}.mt summary{grid-template-columns:1fr}
  .stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7.5em;text-align:start}.stack td.n{text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);font-size:12px}.stack td:empty{display:none}}
+.rail nav a i{font-style:normal;width:18px;text-align:center;opacity:.9}.rail nav a .ls{display:none}
+.inst{display:none}
+@media(max-width:860px){
+ .rail{padding-top:calc(10px + env(safe-area-inset-top))}
+ .rail nav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--hd);border-top:4px solid var(--red);padding:4px 4px calc(4px + env(safe-area-inset-bottom));gap:0;overflow-x:auto;scrollbar-width:none}
+ .rail nav::-webkit-scrollbar{display:none}
+ .rail nav a{flex:1 1 0;min-width:0;flex-direction:column;gap:2px;padding:6px 1px;min-height:54px;justify-content:center;font-size:10.5px;line-height:1.15;text-align:center;position:relative;border-radius:8px}
+ .rail nav a i{font-size:19px;width:auto}.rail nav a .lf{display:none}.rail nav a .ls{display:block;overflow-wrap:anywhere}
+ .rail nav a.on{box-shadow:inset 0 3px 0 var(--hi)}
+ .rail nav a b{position:absolute;top:1px;right:2px;margin:0;font-size:10px;line-height:16px;padding:0 5px}
+ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+ .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+ .inst{display:flex}
+}
+@media(display-mode:standalone){.inst{display:none!important}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -133,17 +156,17 @@ dialog::backdrop{background:rgba(10,15,40,.5)}
 <body>
 <div class="app">
 <aside class="rail">
-  <h1>AI Weekly Planner</h1>
+  <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h1>AI Weekly Planner</h1><button type="button" class="inst sm" data-act="install" style="background:var(--hi);color:#141a33;border:0">Cài app</button></div>
   <div class="sub">Kế hoạch tuần · lưu trên máy này</div>
   <nav id="nav">
-    <a href="#tong-quan" data-v="tong-quan">Tổng quan</a>
-    <a href="#hom-nay" data-v="hom-nay">Hôm nay</a>
-    <a href="#ke-hoach-tuan" data-v="ke-hoach-tuan">Kế hoạch tuần</a>
-    <a href="#luong-cong-viec" data-v="luong-cong-viec">Luồng công việc</a>
-    <a href="#nhiem-vu-chinh" data-v="nhiem-vu-chinh">Nhiệm vụ chính</a>
-    <a href="#tat-ca" data-v="tat-ca">Tất cả công việc</a>
-    <a href="#bao-cao" data-v="bao-cao">Báo cáo</a>
-    <a href="#cai-dat" data-v="cai-dat">Cài đặt</a>
+    <a href="#tong-quan" data-v="tong-quan"><i aria-hidden="true">◧</i><span class="lf">Tổng quan</span><span class="ls">Tổng quan</span></a>
+    <a href="#hom-nay" data-v="hom-nay"><i aria-hidden="true">☀</i><span class="lf">Hôm nay</span><span class="ls">Hôm nay</span></a>
+    <a href="#ke-hoach-tuan" data-v="ke-hoach-tuan"><i aria-hidden="true">▦</i><span class="lf">Kế hoạch tuần</span><span class="ls">Tuần</span></a>
+    <a href="#luong-cong-viec" data-v="luong-cong-viec"><i aria-hidden="true">≋</i><span class="lf">Luồng công việc</span><span class="ls">Luồng</span></a>
+    <a href="#nhiem-vu-chinh" data-v="nhiem-vu-chinh"><i aria-hidden="true">◎</i><span class="lf">Nhiệm vụ chính</span><span class="ls">Nhiệm vụ</span></a>
+    <a href="#tat-ca" data-v="tat-ca"><i aria-hidden="true">☰</i><span class="lf">Tất cả công việc</span><span class="ls">Tất cả</span></a>
+    <a href="#bao-cao" data-v="bao-cao"><i aria-hidden="true">▤</i><span class="lf">Báo cáo</span><span class="ls">Báo cáo</span></a>
+    <a href="#cai-dat" data-v="cai-dat"><i aria-hidden="true">⚙</i><span class="lf">Cài đặt</span><span class="ls">Cài đặt</span></a>
   </nav>
   <div class="mode" id="modeBox"></div>
 </aside>
@@ -649,6 +672,13 @@ V['cai-dat']=()=>{
   const c=D.set,bk=backups(),old=LS.get(OLD);
   const size=Object.values(K).reduce((a,k)=>a+((LS.get(k)||'').length),0);
   return`<h2>Cài đặt</h2><p class="lead">Thời gian làm việc, lưu trữ, sao lưu và khôi phục.</p>
+  <div class="panel" style="border-left-color:var(--hi)" id="cai-app"><h3>Cài app lên điện thoại</h3>
+   ${STANDALONE()?'<p class="note"><b>App đang chạy như app trên máy.</b> Mở từ biểu tượng Kế hoạch tuần trên màn hình chính, dùng được cả khi mất mạng.</p>':`
+   <p class="note">App cài thẳng từ trang web, không cần CH Play hay App Store. Sau khi cài sẽ có biểu tượng <b>Kế hoạch tuần</b> trên màn hình chính, mở toàn màn hình và dùng được khi mất mạng.</p>
+   ${INSTALL?'<div class="row" style="margin:8px 0"><button class="sm" data-act="install">Cài app ngay</button></div>':''}
+   <ul class="note" style="line-height:1.7"><li><b>Android (Chrome):</b> bấm nút <b>Cài app</b>, hoặc menu ⋮ → <b>Cài đặt ứng dụng</b> / <b>Thêm vào màn hình chính</b>.</li>
+   <li><b>iPhone, iPad (Safari):</b> bấm nút Chia sẻ <b>⬆</b> → <b>Thêm vào MH chính</b> → <b>Thêm</b>.</li>
+   <li>Dữ liệu trong app cài là dữ liệu của trình duyệt trên máy đó. Để thấy cùng dữ liệu trên máy tính và điện thoại, bật <b>Lưu vào Google Drive</b> bên dưới trên cả hai máy.</li></ul>`}</div>
   <div class="panel" style="border-left-color:var(--blue)"><h3>Thời gian làm việc</h3><div class="form">
    <label class="w2">Họ tên (in trên báo cáo)<input id="sName" value="${esc(c.name)}"></label>
    <label>Thứ Hai của tuần 1 năm học<input id="sW1" type="date" value="${esc(c.w1)}"></label>
@@ -683,6 +713,7 @@ function render(){
   const fn=V[view]||V['tong-quan'];
   $('view').innerHTML=fn();
 }
+let INSTALL=null;const STANDALONE=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 function route(){const h=location.hash.slice(1);view=V[h]?h:'tong-quan';render();window.scrollTo(0,0)}
 
 /* ================= dialogs ================= */
@@ -1353,6 +1384,7 @@ document.addEventListener('click',e=>{
     case'addws':{const n=$('newWs').value.trim();if(!n){$('newWs').focus();return}D.ws.push({id:uid(),name:n,col:COLS[D.ws.length%COLS.length]});commit('Đã thêm luồng');break}
     case'newmt':mtDlg({id:uid(),title:'',wsId:D.ws[0]?.id||'',priority:'tb',deadline:'',desc:'',mode:'w',h:1,n:1,per:'',day:-1,time:'',steps:'',createdAt:new Date().toISOString()},true);break;
     case'copyrep':navigator.clipboard.writeText($('repTxt').textContent).then(()=>toast('Đã copy báo cáo')).catch(()=>toast('Không copy được, hãy bôi đen và copy tay'));break;
+    case'install':if(INSTALL){INSTALL.prompt();INSTALL.userChoice.finally(()=>{INSTALL=null;render()})}else{location.hash='cai-dat';setTimeout(()=>$('cai-app')?.scrollIntoView({behavior:'smooth'}),80)}break;
     case'export':download(`ai-weekly-planner-${today()}.json`,exportJSON(),'application/json');break;
     case'copyjson':navigator.clipboard.writeText(exportJSON()).then(()=>toast('Đã copy bản sao lưu')).catch(()=>{$('impTxt').value=exportJSON();toast('Không copy được, nội dung đã đưa vào ô bên dưới')});break;
     case'importtxt':importData($('impTxt').value);break;
@@ -1382,6 +1414,10 @@ document.addEventListener('change',e=>{
 });
 let qT;document.addEventListener('input',e=>{if(e.target.id==='fq'){clearTimeout(qT);qT=setTimeout(()=>{const p=e.target.selectionStart;tq.q=e.target.value;render();const f=$('fq');f.focus();f.setSelectionRange(p,p)},300)}});
 window.addEventListener('hashchange',route);
+/* app điện thoại (PWA): cài lên màn hình chính, chạy khi mất mạng */
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL=e;if(view==='cai-dat')render()});
+window.addEventListener('appinstalled',()=>{INSTALL=null;toast('Đã cài app Kế hoạch tuần');render()});
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.addEventListener('storage',e=>{if(Object.values(K).includes(e.key)){load();render();toast('Dữ liệu vừa được cập nhật ở tab khác')}});
 setInterval(()=>{const d=today();NOWD=new Date();if(today()!==d){autoWeek();render()}},60000);
 window.addEventListener('focus',()=>drPull(false));

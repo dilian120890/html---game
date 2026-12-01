@@ -1,0 +1,22 @@
+{
+  "name": "AI Weekly Planner · Kế hoạch tuần",
+  "short_name": "Kế hoạch tuần",
+  "description": "Lập kế hoạch tuần, việc hôm nay, báo cáo tuần và tháng. Dữ liệu lưu trên máy và Google Drive.",
+  "lang": "vi",
+  "start_url": "./#hom-nay",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#1d3fbf",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Hôm nay", "url": "./#hom-nay"},
+    {"name": "Kế hoạch tuần", "url": "./#ke-hoach-tuan"},
+    {"name": "Báo cáo", "url": "./#bao-cao"}
+  ]
+}
