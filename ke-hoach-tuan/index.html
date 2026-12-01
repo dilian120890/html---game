@@ -252,6 +252,16 @@ async function drCall(body,url,key){
   if(!r.ok)throw new Error('http '+r.status);return r.json();
 }
 function drQueue(){if(!drOn()||MODE!=='USER')return;DR.dirty=1;drSave();clearTimeout(drTimer);drTimer=setTimeout(()=>drPush(false),2000);drState=drState==='conflict'?'conflict':'wait';drUi()}
+/* Claude chỉ THÊM việc (từ email) vào Drive. Nếu máy này cũng có thay đổi chưa gửi, gộp việc mới của Claude vào rồi ghi lên, không hỏi. */
+const drByClaude=x=>/^Claude/.test(String(x&&x.device||''));
+function drMergeAdd(j){
+  if(!j||!j.data||MODE!=='USER')return false;const have=new Set(D.tasks.map(t=>t.id));let n=0;
+  (j.data.tasks||[]).forEach(t=>{if(/^mailauto/.test(t.src||'')&&!have.has(t.id)){D.tasks.push(t);n++}});
+  (j.data.ws||[]).forEach(w=>{if(!D.ws.some(x=>x.id===w.id)&&D.tasks.some(t=>t.wsId===w.id))D.ws.push(w)});
+  DR.rev=j.rev;DR.remote=null;drState='ok';drSilent=true;persist();drSilent=false;
+  if(n){logE({type:'import',src:'mailauto',reason:`Gộp ${n} việc mới từ email (Claude)`});toast(`Đã thêm ${n} việc mới từ email`)}
+  return true;
+}
 async function drPush(force){
   if(!drOn()||MODE!=='USER')return;
   if(drBusy){clearTimeout(drTimer);drTimer=setTimeout(()=>drPush(force),1500);return}
@@ -259,6 +269,9 @@ async function drPush(force){
   drBusy=true;drState='sync';drUi();
   try{const j=await drCall({action:'save',baseRev:DR.rev||0,force:!!force,device:DR.device,data:drPayload()});
     if(j.ok){DR.rev=j.rev;DR.at=j.at;DR.dirty=0;DR.err='';drState='ok'}
+    else if(j.err==='conflict'&&drByClaude(j)){let r=null;try{r=await drCall({action:'load'})}catch(e){}
+      if(r&&r.ok&&drByClaude(r)&&drMergeAdd(r)){drBusy=false;DR.dirty=1;drSave();render();return drPush(false)}
+      DR.remote={rev:j.rev,at:j.at,device:j.device};drState='conflict'}
     else if(j.err==='conflict'){DR.remote={rev:j.rev,at:j.at,device:j.device};drState='conflict'}
     else{DR.err=j.err==='key'?'Sai mã bí mật':j.err==='nokey'?'Máy chủ chưa chạy hàm caiDat':'Máy chủ báo lỗi';drState='err'}
   }catch(e){DR.err='Không kết nối được Drive (mất mạng?). Dữ liệu vẫn lưu trên máy, sẽ gửi lại sau.';drState='err'}
@@ -278,6 +291,7 @@ async function drPull(manual,quiet){
   if(!j.ok){DR.err=j.err==='key'?'Sai mã bí mật':'Máy chủ báo lỗi';drState='err';drSave();drUi();return}
   if(!j.data){if(MODE==='USER')drPush(true);else{drState='ok';drUi()}return}
   if((j.rev||0)>(DR.rev||0)){
+    if(MODE==='USER'&&DR.dirty&&DR.rev&&drByClaude(j)&&drMergeAdd(j)){DR.dirty=1;drSave();render();drPush(false);return}
     if(MODE==='USER'&&DR.dirty&&DR.rev){DR.remote={rev:j.rev,at:j.at,device:j.device};drState='conflict';drSave();render();return}
     if(MODE==='RECOVERY'){DR.remote={rev:j.rev,at:j.at,device:j.device};drState='ok';drSave();render();return}
     drApply(j);return;
