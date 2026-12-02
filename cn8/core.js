@@ -99,39 +99,6 @@ function sheetPush(id) {
 }
 setTimeout(sheetPull, 0);
 
-/* ── Bài cô giao (từ Sổ đánh giá năng lực của cô, trang tính gb-<app>) ── */
-let ASGS = ls.get('gb', {}), lastGb = 0;
-function gbPull() {
-  if (!SHEET || Date.now() - lastGb < 15000) return;
-  lastGb = Date.now();
-  fetch(SHEET + '?app=gb-' + ID + '&t=' + Date.now()).then(r => r.json()).then(j => {
-    const m = {}; (j.rows || []).forEach(r => { if (r && r.id && r.p) m[r.id] = r.p; });
-    ASGS = m; ls.set('gb', m); redrawIfList();
-  }).catch(() => {});
-}
-function myAsgs() {
-  if (!SID) return [];
-  return Object.entries(ASGS).map(([k, p]) => [k, p.v, p['fb:' + SID]])
-    .filter(([, v]) => v && !v.del && v.cls === CLASS_NAME && (v.target === 'all' || (v.ids || []).includes(SID)))
-    .sort((a, b) => (b[1].created || 0) - (a[1].created || 0));
-}
-const asgStages = () => { const o = {}; myAsgs().forEach(([, v]) => (v.stages || []).forEach(n => { if (!(PROG[n] && PROG[n].done)) o[n] = v.due || ''; })); return o; };
-function asgBox() {
-  const l = myAsgs(); if (!l.length) return '';
-  const vnd = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '';
-  const td = new Date(); const today = new Date(td - td.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-  return `<section class="topic" style="--tc:#E8590C;--tcs:#FFF1E6"><div><h2>📌 Cô giao${BI ? '<span class="en">Assigned by your teacher</span>' : ''}</h2></div><div>${l.map(([k, v, fb]) => {
-    const st = (v.stages || []).map(n => STAGES.find(s => s.n === +n)).filter(Boolean);
-    const done = st.filter(s => PROG[s.n] && PROG[s.n].done).length, all = done === st.length;
-    const late = v.due && today > v.due && !all;
-    return `<div style="background:#fff;border-radius:14px;padding:12px 14px;margin:8px 0;border:2px solid ${all ? '#3AA85A' : late ? '#E5484D' : '#F3C9A8'}">
-      <b>${esc(v.title)}</b> ${all ? '✅' : ''}<div style="font-size:14px;margin:4px 0">${v.due ? (late ? '⏰ Đã quá hạn ' : '🗓 Hạn nộp ') + vnd(v.due) + ' · ' : ''}Đã xong ${done}/${st.length} chặng</div>
-      ${v.note ? `<div style="font-size:14px">💬 Lời dặn của cô: ${esc(v.note)}</div>` : ''}
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${st.map(s => `<button class="btn ${PROG[s.n] && PROG[s.n].done ? 'ghost' : ''} sm" data-st="${s.n}">${PROG[s.n] && PROG[s.n].done ? '★'.repeat(PROG[s.n].stars || 0) + ' ' : ''}Chặng ${s.n}</button>`).join('')}</div>
-      ${fb && fb.ok && fb.t ? `<div style="margin-top:8px;background:#FFF8E1;border-radius:10px;padding:8px 10px;font-size:14px">👩‍🏫 Nhận xét của cô: ${esc(fb.t)}</div>` : ''}</div>`;
-  }).join('')}</div></section>`;
-}
-
 /* ── đọc to & song ngữ ── */
 let BI = A.bilingual ? ls.get('bi', true) : false;
 /* Song ngữ câu hỏi – đáp án: EN_DICT (file en.js) dịch các chuỗi tiếng Việt; APP.enRatio = tỉ lệ câu có tiếng Anh trong mỗi chặng. */
@@ -190,14 +157,13 @@ const stepsDone = n => { const p = PROG[n] || {}; return [!!p.s1, !!p.s2, !!p.s3
 /* ───────── TRANG CHỦ ───────── */
 function home() {
   if (!SID) return who();
-  REDRAW = home; sheetPull(); gbPull();
+  REDRAW = home; sheetPull();
   const all = STAGES.every(s => PROG[s.n] && PROG[s.n].done);
   let h = bar(false) + `
   <div class="hero">${img(all && A.finale ? A.finale : A.hero, A.name)}
     <div class="ttl"><h1>${esc(A.name)}</h1><span class="sub">${esc(A.sub)}${BI && A.nameEn ? ' · ' + esc(A.nameEn) : ''}</span></div></div>
   <div class="guide">${img(pose('hi'), '')}<div class="bubble">${A.intro}${BI && A.introEn ? `<span class="en" lang="en">${esc(A.introEn)}</span>` : ''}</div></div>
   <div class="howto">${STEP.map((s, i) => `<div><b>${i + 1}</b>${s}${BI ? `<span class="en">${STEP_EN[i]}</span>` : ''}</div>`).join('')}</div>`;
-  h += asgBox();
   TOPICS.forEach((t, ti) => {
     const list = STAGES.filter(s => (s.t || 0) === ti);
     if (!list.length) return;
@@ -214,7 +180,7 @@ function home() {
 function card(st) {
   const p = PROG[st.n] || {}, d = stepsDone(st.n);
   return `<button class="card${st.star ? ' star' : ''}" data-st="${st.n}">
-    ${img(st.cover, st.title)}${p.stars ? `<span class="st">${'★'.repeat(p.stars)}</span>` : ''}${st.n in asgStages() ? `<span class="st" style="left:6px;right:auto;background:#E8590C;color:#fff;font-size:12px">📌 Cô giao</span>` : ''}
+    ${img(st.cover, st.title)}${p.stars ? `<span class="st">${'★'.repeat(p.stars)}</span>` : ''}
     <span class="cb"><span class="no">${st.star ? '★ Ôn tập tổng hợp' : 'Chặng ' + st.n}</span><span class="nm">${esc(st.title)}${ENp(st.title, st.en)}</span>
     <span class="steps4">${d.map(x => `<i class="${x ? 'on' : ''}"></i>`).join('')}</span></span></button>`;
 }
@@ -485,7 +451,7 @@ const RENDER = {
       if (Object.keys(v).length < q.items.length) return box.querySelector('[data-check]').classList.add('shake'), setTimeout(() => box.querySelector('[data-check]').classList.remove('shake'), 400);
       let r = 0; q.items.forEach((it, i) => { const ok = v[i] === !!it[1]; if (ok) r++; box.querySelector(`tr[data-r="${i}"]`).classList.add(ok ? 'right' : 'wrong'); });
       box.querySelector('[data-cb]').remove();
-      done(r / q.items.length, `<p class="why">Em đúng ${r}/${q.items.length} ý. Đáp án: ${q.items.map((it, i) => `${'abcdef'[i]}) <b>${it[1] ? 'Đúng' : 'Sai'}</b>`).join(', ')}.</p>`);
+      done(!TH && q.items.length === 4 ? [0, .1, .25, .5, 1][r] : r / q.items.length, `<p class="why">Em đúng ${r}/${q.items.length} ý. Đáp án: ${q.items.map((it, i) => `${'abcdef'[i]}) <b>${it[1] ? 'Đúng' : 'Sai'}</b>`).join(', ')}.</p>`);
     };
   },
   short(q, box, done) {
@@ -576,11 +542,23 @@ function quizEnd(st) {
     save();
   }
   const s = starOf(pct);
-  const byLv = [1, 2, 3].map(l => { const ix = QZ.list.map((q, i) => (q.lv || 1) === l ? i : -1).filter(i => i >= 0); return ix.length ? `<span style="color:#fff;background:var(--l${l})">${LVs[l]}: ${(ix.reduce((a, i) => a + (QZ.sc[i] || 0), 0)).toFixed(1).replace('.0', '')}/${ix.length}</span>` : ''; }).join('');
+  const hasPt = st.exam && QZ.list.some(q => q.pt), rate = st.exam && !hasPt && /^tnxh/.test(A.id || '');
+  const nf = x => String(Math.round(x * 100) / 100).replace('.', ',');
+  let examBox = '';
+  if (hasPt) {
+    const raw = QZ.list.reduce((a, q, i) => a + (q.pt || 0) * (QZ.sc[i] || 0), 0);
+    const mark = TH ? Math.max(1, Math.round(raw)) : raw;
+    examBox = `<div class="exammark"><b>${nf(mark)}</b><span>/10 điểm</span></div>${TH ? `<p class="note">Điểm được làm tròn thành số nguyên theo Thông tư 27 (tổng các câu: ${nf(raw)}).</p>` : ''}`;
+  } else if (rate) {
+    const n = QZ.sc.filter(v => (v || 0) >= .5).length;
+    const lvl = n >= 9 ? ['Hoàn thành tốt', 'var(--ok)'] : n >= 5 ? ['Hoàn thành', 'var(--main)'] : ['Chưa hoàn thành', 'var(--bad)'];
+    examBox = `<div class="exammark" style="border-color:${lvl[1]}"><b style="color:${lvl[1]}">${lvl[0]}</b><span>Em làm đạt ${n}/${tot} câu</span></div><p class="note">Đạt 9–10 câu: Hoàn thành tốt · 5–8 câu: Hoàn thành · dưới 5 câu: Chưa hoàn thành. Câu tự luận, Đúng/Sai được tính đạt khi em làm đúng từ một nửa trở lên.</p>`;
+  }
+  const byLv = [1, 2, 3].map(l => { const ix = QZ.list.map((q, i) => (q.lv || 1) === l ? i : -1).filter(i => i >= 0); return ix.length ? `<span style="color:#fff;background:var(--l${l})">${LVs[l]}: ${(ix.reduce((a, i) => a + (QZ.sc[i] || 0), 0)).toFixed(1).replace('.0', '').replace('.', ',')}/${ix.length}</span>` : ''; }).join('');
   const wrong = QZ.list.filter((q, i) => (QZ.sc[i] || 0) < .99);
   const h = taskHead(3, 'Kết quả phần câu hỏi ôn tập') + `<section class="res pop">${img(pose(s >= 2 ? 'win' : 'try'), '', 'reward')}
     <div class="stars">${[1, 2, 3].map(k => k <= s ? '★' : '<span class="off">★</span>').join('')}</div>
-    <h2>Em đúng ${sum.toFixed(1).replace('.0', '')}/${tot} câu (${pct}%)</h2>
+    ${examBox}${rate ? '' : `<h2>Em đúng ${sum.toFixed(1).replace('.0', '')}/${tot} câu (${pct}%)</h2>`}
     <div class="lvtable">${byLv}</div>
     ${st.exam && p.time ? `<p class="note">Thời gian làm bài: ${Math.floor(p.time / 60)} phút ${p.time % 60} giây.</p>` : ''}
     <p>${s === 3 ? 'Xuất sắc! Em đã nắm chắc kiến thức của chặng này.' : s === 2 ? 'Tốt lắm! Xem lại các câu sai rồi thử lại để được 3 sao nhé.' : 'Em hãy đọc lại thẻ kiến thức và sơ đồ tư duy rồi làm lại nhé.'}</p>
